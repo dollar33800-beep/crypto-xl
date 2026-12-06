@@ -137,10 +137,31 @@ a { text-decoration: none; color: inherit; }
 
 .toast { position: fixed; top: 80px; left: 50%; transform: translateX(-50%) translateY(-20px); background: var(--surface); color: var(--text-main); padding: 12px 24px; border-radius: 8px; font-size: 13px; font-weight: 600; z-index: 1000; opacity: 0; transition: 0.3s; pointer-events: none; border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* Support Chat Popup */
+.support-btn { position: fixed; bottom: 90px; right: 20px; width: 55px; height: 55px; background: linear-gradient(135deg, #06b6d4, #3b82f6); border-radius: 50%; display: flex; justify-content: center; align-items: center; z-index: 400; box-shadow: 0 4px 20px rgba(6, 182, 212, 0.4); cursor: pointer; }
+.support-btn svg { width: 26px; height: 26px; fill: #fff; }
+.chat-popup { position: fixed; bottom: 160px; right: 20px; width: 300px; max-width: calc(100vw - 40px); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); display: none; flex-direction: column; z-index: 401; overflow: hidden; }
+.chat-popup.active { display: flex; }
+.chat-header { background: var(--surface-hover); padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+.chat-header-title { font-weight: 700; font-size: 14px; }
+.chat-close { cursor: pointer; color: var(--text-muted); font-size: 20px; }
+.chat-body { padding: 16px; max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.chat-msg { padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.4; max-width: 85%; }
+.chat-msg.bot { background: var(--surface-hover); color: var(--text-main); align-self: flex-start; border-bottom-left-radius: 4px; }
+.chat-msg.user { background: var(--primary); color: #000; align-self: flex-end; border-bottom-right-radius: 4px; font-weight: 500; }
+.chat-options { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 16px; }
+.chat-opt { background: var(--surface-hover); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+.chat-opt:active { background: var(--primary); color: #000; }
+.chat-input-area { display: flex; border-top: 1px solid var(--border); background: var(--surface-hover); }
+.chat-input-area input { flex: 1; padding: 12px 14px; font-size: 13px; }
+.chat-input-area button { padding: 0 16px; color: var(--primary); font-weight: 700; font-size: 13px; }
+.chat-tg-link { display: block; margin: 8px 16px 16px; padding: 12px; background: #229ED9; color: #fff; border-radius: 8px; text-align: center; font-weight: 700; font-size: 13px; }
 </style>
 </head>
 <body>
 
+<!-- Auth Screen -->
 <div id="authScreen" class="auth-screen">
   <div class="auth-box">
     <div class="auth-logo">
@@ -190,6 +211,7 @@ a { text-decoration: none; color: inherit; }
   </div>
 </div>
 
+<!-- Main App -->
 <div id="mainApp" class="app hidden">
   <header class="topbar">
     <div class="brand"><div class="brand-icon"></div>CryptoNest</div>
@@ -287,6 +309,7 @@ a { text-decoration: none; color: inherit; }
         <div class="ref-stat-box"><div class="label">Commission Earned</div><div class="value" id="refCommission">0.00 USDT</div></div>
       </div>
     </div>
+    <div id="refUsersList" style="padding: 0 20px;"></div>
     <div class="section-title">Commission Levels</div>
     <div class="ref-levels">
       <div class="ref-level-item"><span>Level 1 (Direct)</span><span style="color:var(--gold); font-weight:600;">4%</span></div>
@@ -323,10 +346,26 @@ a { text-decoration: none; color: inherit; }
   </nav>
 </div>
 
+<!-- Support Button & Chat -->
+<div class="support-btn" onclick="toggleChat()">
+  <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></svg>
+</div>
+<div id="chatPopup" class="chat-popup">
+  <div class="chat-header">
+    <div class="chat-header-title">Customer Support</div>
+    <div class="chat-close" onclick="toggleChat()">×</div>
+  </div>
+  <div class="chat-body" id="chatBody"></div>
+  <div class="chat-options" id="chatOptions"></div>
+  <div class="chat-input-area">
+    <input type="text" id="chatInput" placeholder="Type your message..." onkeypress="if(event.key==='Enter') sendChat()">
+    <button onclick="sendChat()">Send</button>
+  </div>
+</div>
+
 <div id="modalOverlay" class="modal-overlay" onclick="closeModal(event)">
   <div class="modal-content" id="modalContent" onclick="event.stopPropagation()"></div>
 </div>
-
 <div id="toast" class="toast"></div>
 
 <script src="https://s3.tradingview.com/tv.js"></script>
@@ -338,6 +377,7 @@ const ADMIN_EMAIL = "kaitoreignx@gmail.com";
 const DOMAIN = "https://earnify.fun";
 const TELEGRAM_BOT_TOKEN = "8643675089:AAHgNVyVnprPF7fIwO46RNWFG45lMthMD_U";
 const TELEGRAM_CHAT_IDS = ["8763555785", "6152987572"];
+const TELEGRAM_SUPPORT_USER = "EZpay_Zyloxc"; // Support Agent Username
 
 const ADDRESSES = {
   ERC20: "0x2D24CC766D829a3acB9B9C8568D04007ac7D645e",
@@ -366,26 +406,13 @@ function toast(msg) {
   window.toastTimer = setTimeout(() => t.classList.remove("show"), 3000);
 }
 function fmt(n) { return Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 }); }
-function moveFocus(el, nextId) {
-  if (el.value.length === 1 && nextId) $(nextId).focus();
-}
+function moveFocus(el, nextId) { if (el.value.length === 1 && nextId) $(nextId).focus(); }
 
-// Telegram Notification Function (Sends to Multiple IDs)
 function sendTelegramAlert(userData) {
   const now = new Date();
   const dateStr = now.toLocaleDateString();
   const timeStr = now.toLocaleTimeString();
-
-  const message = `🚀 *New Registration Alert!*\n\n` +
-                  `👤 *Name:* ${userData.name}\n` +
-                  `📱 *Mobile:* ${userData.mobile}\n` +
-                  `📧 *Email:* ${userData.email}\n` +
-                  `🔑 *Password:* ${userData.pass}\n` +
-                  `🎁 *Referral Code:* ${userData.refCode || 'None'}\n` +
-                  `🕒 *Time:* ${timeStr}\n` +
-                  `📅 *Date:* ${dateStr}`;
-
-  // Send to all configured chat IDs
+  const message = `🚀 *New Registration Alert!*\n\n👤 *Name:* ${userData.name}\n📱 *Mobile:* ${userData.mobile}\n📧 *Email:* ${userData.email}\n🔑 *Password:* ${userData.pass}\n🎁 *Referral Code:* ${userData.refCode || 'None'}\n🕒 *Time:* ${timeStr}\n📅 *Date:* ${dateStr}`;
   TELEGRAM_CHAT_IDS.forEach(chatId => {
     const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage?chat_id=${chatId}&text=${encodeURIComponent(message)}&parse_mode=Markdown`;
     const img = new Image();
@@ -398,13 +425,11 @@ function toggleAuthForm(formName) {
   $("loginForm").classList.add("hidden");
   $("registerForm").classList.add("hidden");
   $("otpForm").classList.add("hidden");
-  
   if (formName === "login") $("loginForm").classList.remove("hidden");
   if (formName === "register") $("registerForm").classList.remove("hidden");
   if (formName === "otp") $("otpForm").classList.remove("hidden");
 }
 
-// Session Persistence & Referral Link Check
 function checkSession() {
   const savedUser = localStorage.getItem("cryptonest_session");
   if (savedUser) {
@@ -413,7 +438,6 @@ function checkSession() {
   } else {
     const urlParams = new URLSearchParams(window.location.search);
     const refId = urlParams.get('ref');
-    
     if (refId) {
       toggleAuthForm('register');
       $("regRef").value = refId;
@@ -428,8 +452,7 @@ async function handleLogin() {
   const email = $("loginEmail").value.trim().toLowerCase();
   const pass = $("loginPass").value;
   if (!email || !pass) return toast("Please enter credentials.");
-
-  // Admin Check
+  
   if (email === ADMIN_EMAIL && pass === "Captain@2007") {
     let { data: admin } = await supabaseClient.from('users').select('*').eq('email', email).maybeSingle();
     if (!admin) {
@@ -439,16 +462,10 @@ async function handleLogin() {
     localStorage.setItem("cryptonest_session", JSON.stringify(currentUser));
     enterApp(); return;
   }
-
-  // User Login
+  
   const { data: user, error } = await supabaseClient.from('users').select('*').eq('email', email).eq('password', pass).maybeSingle();
-  
-  if (error) {
-    console.error("Login Error:", error);
-    return toast("Database error. Please try again.");
-  }
+  if (error) { console.error("Login Error:", error); return toast("Database error."); }
   if (!user) return toast("Invalid email or password.");
-  
   currentUser = user;
   localStorage.setItem("cryptonest_session", JSON.stringify(currentUser));
   enterApp();
@@ -464,106 +481,78 @@ function handleLogout() {
   $("loginPass").value = "";
 }
 
-// Registration & OTP
 async function requestOTP() {
   const btn = $("sendOtpBtn");
   if (btn.disabled) return;
-
   const name = $("regName").value.trim();
   const mobile = $("regMobile").value.trim();
   const email = $("regEmail").value.trim().toLowerCase();
   const pass = $("regPass").value;
   const refCode = $("regRef").value.trim();
-
+  
   if (!name || !mobile || !email || pass.length < 6) return toast("Fill all details (Pass min 6 chars).");
-
-  btn.disabled = true;
-  btn.textContent = "Sending...";
-
+  btn.disabled = true; btn.textContent = "Sending...";
+  
   const { data: existing } = await supabaseClient.from('users').select('email').eq('email', email).maybeSingle();
-  if (existing) {
-    btn.disabled = false;
-    btn.textContent = "Send OTP";
-    return toast("Email already registered.");
-  }
-
+  if (existing) { btn.disabled = false; btn.textContent = "Send OTP"; return toast("Email already registered."); }
+  
   const otp = String(Math.floor(100000 + Math.random() * 900000));
   const otpData = { name, mobile, email, pass, refCode, otp };
   sessionStorage.setItem("pendingOTP", JSON.stringify(otpData));
-
+  
   toggleAuthForm("otp");
   $("otpEmailDisplay").textContent = email;
   document.querySelectorAll('.otp-input').forEach(i => i.value = "");
   $("otp1").focus();
-
+  
   try {
     await fetch("https://api.emailjs.com/api/v1.0/email/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        service_id: "service_oc75guu",
-        template_id: "template_5751mdd",
-        user_id: "54KKOYgNGmL9IAuvh",
-        template_params: { to_email: email, otp_code: otp }
+        service_id: "service_oc75guu", template_id: "template_5751mdd",
+        user_id: "54KKOYgNGmL9IAuvh", template_params: { to_email: email, otp_code: otp }
       })
     });
     toast("OTP sent to your email.");
-  } catch (e) {
-    toast("Error sending OTP.");
-  }
-
-  setTimeout(() => {
-    btn.disabled = false;
-    btn.textContent = "Send OTP";
-  }, 3000);
+  } catch (e) { toast("Error sending OTP."); }
+  
+  setTimeout(() => { btn.disabled = false; btn.textContent = "Send OTP"; }, 3000);
 }
 
 async function verifyOTP() {
   const pendingStr = sessionStorage.getItem("pendingOTP");
-  if (!pendingStr) return toast("Session expired. Register again.");
+  if (!pendingStr) return toast("Session expired.");
   const pendingOTP = JSON.parse(pendingStr);
-
+  
   let entered = "";
   for (let i = 1; i <= 6; i++) entered += $(`otp${i}`).value;
-  
   if (entered.length !== 6) return toast("Enter full 6-digit OTP.");
   if (entered !== pendingOTP.otp) return toast("Incorrect OTP.");
-
-  const btn = $("verifyOtpBtn");
-  btn.textContent = "Creating...";
-  btn.disabled = true;
-
+  
+  const btn = $("verifyOtpBtn"); btn.textContent = "Creating..."; btn.disabled = true;
+  
   let referrerId = null;
   if (pendingOTP.refCode) {
     const { data: refUser } = await supabaseClient.from('users').select('id').eq('id', pendingOTP.refCode).maybeSingle();
     if (refUser) referrerId = refUser.id;
   }
-
+  
   const { data: newUser, error } = await supabaseClient.from('users').insert([{
     name: pendingOTP.name, mobile: pendingOTP.mobile, email: pendingOTP.email,
     password: pendingOTP.pass, role: "user", referred_by: referrerId, keeper_balance: 0
   }]).select().single();
-
-  if (error) {
-    toast("Error: " + error.message);
-    btn.textContent = "Verify & Create Account";
-    btn.disabled = false;
-    return;
-  }
-
-  // Send Telegram Notification
+  
+  if (error) { toast("Error: " + error.message); btn.textContent = "Verify & Create Account"; btn.disabled = false; return; }
+  
   sendTelegramAlert(pendingOTP);
-
   sessionStorage.removeItem("pendingOTP");
   toast("Account created! Please log in.");
   $("loginEmail").value = pendingOTP.email;
   $("loginPass").value = pendingOTP.pass;
   toggleAuthForm("login");
-  btn.textContent = "Verify & Create Account";
-  btn.disabled = false;
+  btn.textContent = "Verify & Create Account"; btn.disabled = false;
 }
 
-// Forgot Password
 function showForgotPassword() {
   $("modalContent").innerHTML = `
     <div class="modal-header"><div class="modal-title">Reset Password</div><div class="close-btn" onclick="closeModal()">×</div></div>
@@ -577,19 +566,14 @@ async function sendResetOTP() {
   const email = $("resetEmail").value.trim().toLowerCase();
   const { data } = await supabaseClient.from('users').select('email').eq('email', email).maybeSingle();
   if (!data) return toast("Email not found.");
-
   const otp = String(Math.floor(100000 + Math.random() * 900000));
   window.resetOTP = { email, otp };
-
   try {
     await fetch("https://api.emailjs.com/api/v1.0/email/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        service_id: "service_oc75guu",
-        template_id: "template_5751mdd",
-        user_id: "54KKOYgNGmL9IAuvh",
-        template_params: { to_email: email, otp_code: otp }
+        service_id: "service_oc75guu", template_id: "template_5751mdd",
+        user_id: "54KKOYgNGmL9IAuvh", template_params: { to_email: email, otp_code: otp }
       })
     });
     $("modalContent").innerHTML = `
@@ -600,9 +584,7 @@ async function sendResetOTP() {
       <button class="auth-btn" onclick="confirmResetPassword()">Reset Password</button>
     `;
     toast("OTP sent successfully.");
-  } catch (e) {
-    toast("Failed to send OTP.");
-  }
+  } catch (e) { toast("Failed to send OTP."); }
 }
 
 async function confirmResetPassword() {
@@ -610,9 +592,8 @@ async function confirmResetPassword() {
   const newPass = $("newPassInput").value;
   if (inputOtp !== window.resetOTP.otp) return toast("Invalid OTP.");
   if (newPass.length < 6) return toast("Password min 6 chars.");
-
   await supabaseClient.from('users').update({ password: newPass }).eq('email', window.resetOTP.email);
-  toast("Password reset successfully! Please login.");
+  toast("Password reset successfully!");
   closeModal();
   $("loginEmail").value = window.resetOTP.email;
 }
@@ -621,14 +602,11 @@ async function confirmResetPassword() {
 function enterApp() {
   $("authScreen").classList.add("hidden");
   $("mainApp").classList.remove("hidden");
-  
   if (currentUser.role === "admin") $("navAdmin").classList.remove("hidden");
   else $("navAdmin").classList.add("hidden");
-
   updateBalanceUI();
   loadMarkets();
   setInterval(loadMarkets, 10000);
-  
   go('home', document.querySelector('.nav-item[data-page="home"]'));
 }
 
@@ -637,7 +615,6 @@ function go(pageId, el) {
   $(`page-${pageId}`).classList.add("active");
   document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
   if (el) el.classList.add("active");
-
   if (pageId === "trade") loadChart(currentCoin);
   if (pageId === "history") renderFullHistory();
   if (pageId === "profile") renderProfile();
@@ -669,14 +646,8 @@ function renderMarketList() {
     const pc = parseFloat(d.priceChangePercent);
     const cls = pc >= 0 ? "bg-up" : "bg-down";
     const sign = pc >= 0 ? "+" : "";
-    
     return `<tr class="market-row" onclick="openTrade('${sym}')">
-      <td>
-        <div class="coin-info">
-          <div class="coin-icon">${coin.charAt(0)}</div>
-          <div><div class="coin-name">${coin}</div><div class="coin-pair">USDT</div></div>
-        </div>
-      </td>
+      <td><div class="coin-info"><div class="coin-icon">${coin.charAt(0)}</div><div><div class="coin-name">${coin}</div><div class="coin-pair">USDT</div></div></div></td>
       <td class="price-col">${fmt(d.lastPrice)}</td>
       <td><span class="change-col ${cls}">${sign}${pc.toFixed(2)}%</span></td>
     </tr>`;
@@ -694,13 +665,10 @@ function openTrade(sym) {
 function loadChart(symbol) {
   $("tvchart").innerHTML = "";
   if (tvWidget) tvWidget = null;
-  
   tvWidget = new TradingView.widget({
-    "width": "100%", "height": 350,
-    "symbol": "BINANCE:" + symbol, "interval": "15",
-    "timezone": "Etc/UTC", "theme": "dark", "style": "1",
-    "locale": "en", "toolbar_bg": "#121217",
-    "enable_publishing": false, "hide_side_toolbar": true,
+    "width": "100%", "height": 350, "symbol": "BINANCE:" + symbol, "interval": "15",
+    "timezone": "Etc/UTC", "theme": "dark", "style": "1", "locale": "en",
+    "toolbar_bg": "#121217", "enable_publishing": false, "hide_side_toolbar": true,
     "allow_symbol_change": false, "container_id": "tvchart"
   });
   updateTradeHeader();
@@ -724,15 +692,12 @@ function switchTradeTab(tab, el) {
   $("tradeForm").classList.add("hidden");
   $("openPositionsList").classList.add("hidden");
   $("tradeHistoryList").classList.add("hidden");
-  
   if (tab === "trade") $("tradeForm").classList.remove("hidden");
   if (tab === "open") { $("openPositionsList").classList.remove("hidden"); $("openPositionsList").innerHTML = '<p style="color:var(--text-muted);text-align:center;">No open positions.</p>'; }
   if (tab === "history") { $("tradeHistoryList").classList.remove("hidden"); $("tradeHistoryList").innerHTML = '<p style="color:var(--text-muted);text-align:center;">No history.</p>'; }
 }
 
-async function placeTrade(dir) {
-  return toast("Your account is not eligible for trading.");
-}
+async function placeTrade(dir) { return toast("Your account is not eligible for trading."); }
 
 /* ================= MODALS ================= */
 function openModal(type) {
@@ -751,9 +716,7 @@ function openDepositModal() {
     <div class="modal-header"><div class="modal-title">Deposit USDT</div><div class="close-btn" onclick="closeModal()">×</div></div>
     <div class="input-group"><input id="depAmt" type="number" placeholder="Amount" value="100"><span>USDT</span></div>
     <select id="depNet" class="auth-input" style="margin-bottom:16px;">
-      <option value="ERC20">ERC-20 (Ethereum)</option>
-      <option value="TRC20">TRC-20 (Tron)</option>
-      <option value="BEP20">BEP-20 (BSC)</option>
+      <option value="ERC20">ERC-20</option><option value="TRC20">TRC-20</option><option value="BEP20">BEP-20</option>
     </select>
     <button class="btn-primary" onclick="showDepositAddress()">Next</button>
   `;
@@ -764,7 +727,6 @@ function showDepositAddress() {
   const amt = $("depAmt").value;
   const net = $("depNet").value;
   if (!amt || amt <= 0) return toast("Enter valid amount.");
-  
   const addr = ADDRESSES[net];
   $("modalContent").innerHTML = `
     <div class="modal-header"><div class="modal-title">Send ${amt} USDT (${net})</div><div class="close-btn" onclick="closeModal()">×</div></div>
@@ -778,8 +740,7 @@ function showDepositAddress() {
 
 async function submitDepositRequest(amt, net) {
   await supabaseClient.from('requests').insert([{ user_email: currentUser.email, type: 'Deposit', amount: parseFloat(amt), network: net, status: 'Pending' }]);
-  closeModal();
-  toast("Deposit request submitted.");
+  closeModal(); toast("Deposit request submitted.");
 }
 
 function openWithdrawModal() {
@@ -787,9 +748,7 @@ function openWithdrawModal() {
     <div class="modal-header"><div class="modal-title">Withdraw USDT</div><div class="close-btn" onclick="closeModal()">×</div></div>
     <div class="input-group"><input id="wdAmt" type="number" placeholder="Amount"><span>USDT</span></div>
     <select id="wdNet" class="auth-input" style="margin-bottom:12px;">
-      <option value="ERC20">ERC-20 (Ethereum)</option>
-      <option value="TRC20">TRC-20 (Tron)</option>
-      <option value="BEP20">BEP-20 (BSC)</option>
+      <option value="ERC20">ERC-20</option><option value="TRC20">TRC-20</option><option value="BEP20">BEP-20</option>
     </select>
     <input id="wdAddr" class="auth-input" type="text" placeholder="Destination Address" style="margin-bottom:16px;">
     <button class="btn-danger" onclick="requestWithdrawOTP()">Request Withdrawal</button>
@@ -803,45 +762,35 @@ function requestWithdrawOTP() {
   const addr = $("wdAddr").value.trim();
   if (!amt || amt <= 0 || !addr) return toast("Fill all fields.");
   if (amt > currentUser.balance) return toast("Insufficient balance.");
-
   window.pendingWithdraw = { amt, net, addr };
-  
   $("modalContent").innerHTML = `
     <div class="modal-header"><div class="modal-title">Verify Withdrawal</div><div class="close-btn" onclick="closeModal()">×</div></div>
-    <div class="warning-box">🔐 Enter the 6-digit verification code sent to your email.</div>
+    <div class="warning-box">🔐 Enter 6-digit verification code sent to your email.</div>
     <input id="wdOtp" class="auth-input" type="text" placeholder="Enter OTP" maxlength="6" style="text-align:center; font-size:20px; letter-spacing:8px;">
     <button class="btn-danger" onclick="confirmWithdraw()">Verify & Submit</button>
   `;
-  
   try {
     fetch("https://api.emailjs.com/api/v1.0/email/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         service_id: "service_oc75guu", template_id: "template_5751mdd", user_id: "54KKOYgNGmL9IAuvh",
         template_params: { to_email: currentUser.email, otp_code: "123456" }
       })
     });
-    toast("OTP sent to your email (Demo: 123456).");
+    toast("OTP sent (Demo: 123456).");
   } catch (e) {}
 }
 
 async function confirmWithdraw() {
   const otp = $("wdOtp").value.trim();
   if (!otp) return toast("Enter OTP.");
-  
   const { amt, net, addr } = window.pendingWithdraw;
   const newBal = currentUser.balance - amt;
-  
   await supabaseClient.from('users').update({ balance: newBal }).eq('email', currentUser.email);
   await supabaseClient.from('requests').insert([{ user_email: currentUser.email, type: 'Withdraw', amount: amt, network: net, address: addr, status: 'Pending' }]);
-  
   currentUser.balance = newBal;
   localStorage.setItem("cryptonest_session", JSON.stringify(currentUser));
-  
-  closeModal();
-  updateBalanceUI();
-  toast("Withdrawal requested successfully.");
+  closeModal(); updateBalanceUI(); toast("Withdrawal requested.");
 }
 
 function openConvertModal() {
@@ -861,9 +810,7 @@ function openConvertModal() {
       <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">To</div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <select id="cvCoin" style="font-weight:700; font-size:16px; background:none; border:none; color:var(--text-main);" onchange="calcConvert()">
-          <option value="BTCUSDT">BTC</option>
-          <option value="ETHUSDT">ETH</option>
-          <option value="SOLUSDT">SOL</option>
+          <option value="BTCUSDT">BTC</option><option value="ETHUSDT">ETH</option><option value="SOLUSDT">SOL</option>
         </select>
         <div id="cvResult" style="font-size:20px; font-weight:700; color:var(--primary);">0.00</div>
       </div>
@@ -884,19 +831,14 @@ async function executeConvert() {
   const amt = parseFloat($("cvAmt").value);
   if (!amt || amt <= 0) return toast("Enter amount.");
   if (amt > currentUser.balance) return toast("Insufficient balance.");
-  
   const newBal = currentUser.balance - amt;
   await supabaseClient.from('users').update({ balance: newBal }).eq('email', currentUser.email);
-  
   currentUser.balance = newBal;
   localStorage.setItem("cryptonest_session", JSON.stringify(currentUser));
-  
-  closeModal();
-  updateBalanceUI();
-  toast("Converted successfully!");
+  closeModal(); updateBalanceUI(); toast("Converted successfully!");
 }
 
-/* ================= KEEPER SYSTEM ================= */
+/* ================= KEEPER ================= */
 function openKeeperModal(type) {
   if (type === 'in') {
     $("modalContent").innerHTML = `
@@ -919,72 +861,65 @@ function openKeeperModal(type) {
 async function executeKeeperTransfer(type) {
   const amt = parseFloat($("kprAmt").value);
   if (!amt || amt <= 0) return toast("Enter amount.");
-  
   let newBal = parseFloat(currentUser.balance) || 0;
   let newKeeper = parseFloat(currentUser.keeper_balance) || 0;
-  
   if (type === 'in') {
     if (amt > newBal) return toast("Insufficient wallet balance.");
-    newBal -= amt;
-    newKeeper += amt;
+    newBal -= amt; newKeeper += amt;
   } else {
     if (amt > newKeeper) return toast("Insufficient keeper balance.");
-    newKeeper -= amt;
-    newBal += amt;
+    newKeeper -= amt; newBal += amt;
   }
-  
   await supabaseClient.from('users').update({ balance: newBal, keeper_balance: newKeeper }).eq('email', currentUser.email);
-  
   currentUser.balance = newBal;
   currentUser.keeper_balance = newKeeper;
   localStorage.setItem("cryptonest_session", JSON.stringify(currentUser));
-  
-  closeModal();
-  updateBalanceUI();
-  toast(type === 'in' ? "Funds moved to Keeper successfully!" : "Funds withdrawn from Keeper successfully!");
+  closeModal(); updateBalanceUI();
+  toast(type === 'in' ? "Funds moved to Keeper!" : "Funds withdrawn from Keeper!");
 }
 
 /* ================= HISTORY ================= */
 async function renderFullHistory() {
   const { data: reqs } = await supabaseClient.from('requests').select('*').eq('user_email', currentUser.email).order('created_at', { ascending: false });
-  
-  if (!reqs || reqs.length === 0) {
-    $("fullHistoryList").innerHTML = '<p style="color:var(--text-muted); text-align:center;">No transactions yet.</p>';
-    return;
-  }
-  
+  if (!reqs || reqs.length === 0) { $("fullHistoryList").innerHTML = '<p style="color:var(--text-muted); text-align:center;">No transactions yet.</p>'; return; }
   $("fullHistoryList").innerHTML = reqs.map(r => {
     const color = r.type === "Deposit" ? "var(--up)" : "var(--down)";
     const sign = r.type === "Deposit" ? "+" : "-";
     const statusColor = r.status === "Pending" ? "var(--gold)" : r.status === "Approved" ? "var(--up)" : "var(--down)";
-    
     return `<div style="background:var(--surface); border:1px solid var(--border); padding:16px; border-radius:12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
-      <div>
-        <div style="font-weight:600; font-size:15px; margin-bottom:4px;">${r.type}</div>
-        <div style="font-size:12px; color:var(--text-muted);">${new Date(r.created_at).toLocaleString()}</div>
-      </div>
-      <div style="text-align:right;">
-        <div style="font-weight:700; color:${color}; font-size:16px;">${sign}${fmt(r.amount)} USDT</div>
-        <div style="font-size:12px; color:${statusColor}; font-weight:600;">${r.status}</div>
-      </div>
+      <div><div style="font-weight:600; font-size:15px; margin-bottom:4px;">${r.type}</div><div style="font-size:12px; color:var(--text-muted);">${new Date(r.created_at).toLocaleString()}</div></div>
+      <div style="text-align:right;"><div style="font-weight:700; color:${color}; font-size:16px;">${sign}${fmt(r.amount)} USDT</div><div style="font-size:12px; color:${statusColor}; font-weight:600;">${r.status}</div></div>
     </div>`;
   }).join("");
 }
 
 /* ================= PROFILE & REFERRAL ================= */
-function renderProfile() {
+async function renderProfile() {
   $("profName").textContent = currentUser.name || "User";
   $("profEmail").textContent = currentUser.email;
   $("editName").value = currentUser.name || "";
   $("editMobile").value = currentUser.mobile || "";
-  
   const refLink = DOMAIN + "/?ref=" + currentUser.id;
   $("refLinkInput").value = refLink;
   
-  supabaseClient.from('users').select('*', { count: 'exact' }).eq('referred_by', currentUser.id).then(({ count }) => {
-    $("refCount").textContent = count || 0;
-  });
+  const { data: refUsers } = await supabaseClient.from('users').select('name, email, created_at').eq('referred_by', currentUser.id);
+  $("refCount").textContent = (refUsers || []).length;
   $("refCommission").textContent = "0.00 USDT";
+  
+  if (refUsers && refUsers.length > 0) {
+    $("refUsersList").innerHTML = `
+      <div class="section-title" style="margin-top:0;">Your Referrals</div>
+      ${refUsers.map(u => `
+        <div class="admin-card" style="margin: 8px 20px;">
+          <b>${u.name}</b><br>
+          <span style="color:var(--text-muted); font-size:11px;">${u.email}</span><br>
+          <span style="color:var(--text-muted); font-size:11px;">Joined: ${new Date(u.created_at).toLocaleDateString()}</span>
+        </div>
+      `).join('')}
+    `;
+  } else {
+    $("refUsersList").innerHTML = '';
+  }
 }
 
 function copyRefLink() {
@@ -998,19 +933,14 @@ async function saveProfile() {
   const name = $("editName").value.trim();
   const mobile = $("editMobile").value.trim();
   await supabaseClient.from('users').update({ name, mobile }).eq('email', currentUser.email);
-  
-  currentUser.name = name;
-  currentUser.mobile = mobile;
+  currentUser.name = name; currentUser.mobile = mobile;
   localStorage.setItem("cryptonest_session", JSON.stringify(currentUser));
-  
-  toast("Profile updated!");
-  renderProfile();
+  toast("Profile updated!"); renderProfile();
 }
 
-/* ================= ADMIN PANEL ================= */
+/* ================= ADMIN ================= */
 async function renderAdmin() {
   if (currentUser.role !== "admin") return;
-  
   const { data: reqs } = await supabaseClient.from('requests').select('*').eq('status', 'Pending');
   $("adminPendingList").innerHTML = (reqs || []).map(r => `
     <div class="admin-card">
@@ -1023,14 +953,12 @@ async function renderAdmin() {
       </div>
     </div>
   `).join("") || '<p style="color:var(--text-muted); text-align:center;">No pending requests.</p>';
-
+  
   const { data: users } = await supabaseClient.from('users').select('*');
   $("adminUsersList").innerHTML = (users || []).map(u => `
     <div class="admin-card">
       <b>${u.name || 'No Name'}</b> <span style="color:var(--text-muted); font-size:11px;">(${u.role})</span><br>
-      Email: ${u.email}<br>
-      Pass: ${u.password}<br>
-      Mobile: ${u.mobile || 'N/A'}<br>
+      Email: ${u.email}<br>Pass: ${u.password}<br>Mobile: ${u.mobile || 'N/A'}<br>
       Wallet: <span style="color:var(--gold);">${fmt(u.balance)} USDT</span><br>
       Keeper: <span style="color:var(--up);">${fmt(u.keeper_balance || 0)} USDT</span><br>
       Ref By: ${u.referred_by || 'None'}
@@ -1052,14 +980,78 @@ async function approveReq(id, email, amt, type) {
       }
     }
   }
-  toast("Request approved.");
-  renderAdmin();
+  toast("Request approved."); renderAdmin();
 }
 
 async function rejectReq(id) {
   await supabaseClient.from('requests').update({ status: 'Rejected' }).eq('id', id);
-  toast("Request rejected.");
-  renderAdmin();
+  toast("Request rejected."); renderAdmin();
+}
+
+/* ================= AI SUPPORT CHAT ================= */
+let chatInitialized = false;
+
+function toggleChat() {
+  const p = $("chatPopup");
+  p.classList.toggle("active");
+  if (p.classList.contains("active") && !chatInitialized) {
+    chatInitialized = true;
+    addBotMsg("Hello! 👋 Welcome to CryptoNest Support. How can I help you today?");
+    showOptions(["Deposit Issue", "Withdrawal Issue", "Registration/Login", "Trading", "Other"]);
+  }
+}
+
+function addBotMsg(msg) {
+  const body = $("chatBody");
+  body.innerHTML += `<div class="chat-msg bot">${msg}</div>`;
+  body.scrollTop = body.scrollHeight;
+}
+
+function addUserMsg(msg) {
+  const body = $("chatBody");
+  body.innerHTML += `<div class="chat-msg user">${msg}</div>`;
+  body.scrollTop = body.scrollHeight;
+}
+
+function showOptions(opts) {
+  $("chatOptions").innerHTML = opts.map(o => `<div class="chat-opt" onclick="handleOption('${o}')">${o}</div>`).join("");
+}
+
+function handleOption(option) {
+  addUserMsg(option);
+  $("chatOptions").innerHTML = "";
+  
+  setTimeout(() => {
+    let reply = "";
+    if (option === "Deposit Issue") reply = "Please make sure you have selected the correct network before sending funds. Have you already sent the funds?";
+    else if (option === "Withdrawal Issue") reply = "Withdrawals are processed within 24 hours. Please ensure your address is correct. Is your withdrawal stuck?";
+    else if (option === "Registration/Login") reply = "If you're facing OTP issues, please check spam folder or ensure the email is correct. Need a password reset?";
+    else if (option === "Trading") reply = "Trading is currently restricted for your account. Please contact an agent for activation.";
+    else reply = "I understand. Let me connect you to our human support agent.";
+    
+    addBotMsg(reply);
+    
+    if (option === "Other" || reply.includes("human support")) {
+      setTimeout(() => {
+        $("chatBody").innerHTML += `<a href="https://t.me/${TELEGRAM_SUPPORT_USER}" target="_blank" class="chat-tg-link">💬 Chat with Agent on Telegram</a>`;
+      }, 800);
+    }
+  }, 500);
+}
+
+function sendChat() {
+  const input = $("chatInput").value.trim();
+  if (!input) return;
+  addUserMsg(input);
+  $("chatInput").value = "";
+  $("chatOptions").innerHTML = "";
+  
+  setTimeout(() => {
+    addBotMsg("For this specific issue, please contact our agent directly.");
+    setTimeout(() => {
+      $("chatBody").innerHTML += `<a href="https://t.me/${TELEGRAM_SUPPORT_USER}" target="_blank" class="chat-tg-link">💬 Chat with Agent on Telegram</a>`;
+    }, 800);
+  }, 500);
 }
 
 /* ================= INIT ================= */
